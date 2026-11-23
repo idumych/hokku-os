@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	install -D -m 755 hokku-session-x11 debian/hokku-session-x11/usr/bin/hokku-session-x11
+	install -D -m 644 hokku-x11.desktop \
+		debian/hokku-session-x11/usr/share/xsessions/hokku-x11.desktop

@@ -1,0 +1,105 @@
+#!/bin/sh
+# Hokku on X11: Hokku's desktop (Tracker, the Deskbar, Terminal) with Hokku's
+# apps on their X11 backend and an X window manager's frames. For machines
+# where the Wayland session (labwc-hokku) won't start: its graphics driver,
+# a remote desktop… The login screen's "Hokku (X11)" runs it in Xorg.
+#
+#   HOKKU_X11_WM   the window manager to run (default: xfwm4, else openbox,
+#                  else x-window-manager)
+
+export COSMOE_BACKEND=x11
+export XDG_SESSION_TYPE=x11
+export XDG_SESSION_DESKTOP=cosmoe
+export XDG_CURRENT_DESKTOP=cosmoe
+export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
+if [ -z "${XCURSOR_THEME:-}" ] && [ -d /usr/share/icons/Hokku-Shadow/cursors ]; then
+    export XCURSOR_THEME=Hokku-Shadow
+fi
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-gtk3}"
+export GTK_OVERLAY_SCROLLING="${GTK_OVERLAY_SCROLLING:-0}"
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+# What an earlier session (this one or the Wayland one) left running would
+# keep this one's Tracker and Deskbar from starting
+end_session() {
+    systemctl --user stop hokku-session.target 2>/dev/null || true
+    for app in Tracker Deskbar notification_server TrayBridge; do
+        pkill -u "$(id -u)" -x "$app" 2>/dev/null || true
+    done
+}
+end_session
+
+# The user's MIME database knows the installed apps (as cosmoe-desktop.sh
+# does it for the Wayland session): once per Hokku version
+mime_db="${XDG_CONFIG_HOME:-$HOME/.config}/cosmoe/mime_db"
+marker="$mime_db/.cosmoe-package-version"
+version="$(dpkg-query -W -f='${Version}' cosmoe 2>/dev/null || true)"
+if [ -n "$version" ] && [ "$(cat "$marker" 2>/dev/null)" != "$version" ] \
+        && command -v mimeset >/dev/null 2>&1 && mkdir -p "$mime_db"; then
+    system_mime_db="$(finddir B_SYSTEM_DATA_DIRECTORY 2>/dev/null)/mime_db"
+    [ -d "$system_mime_db" ] || system_mime_db=
+    dpkg-query -L cosmoe cosmoe-apps cosmoe-desktop 2>/dev/null \
+        | while IFS= read -r path; do
+            [ -f "$path" ] && [ -x "$path" ] && printf '%s\n' "$path"
+        done \
+        | mimeset -a --mimedb "$mime_db" ${system_mime_db:+--mimedb "$system_mime_db"} @ \
+        && printf '%s\n' "$version" >"$marker"
+fi
+
+# Gonx's plain desktop, as hokku-session gives it (with hokku-os-settings)
+if [ -r /usr/share/hokku-os/no-background.msg ]; then
+    desktop="$(finddir B_DESKTOP_DIRECTORY 2>/dev/null || echo "$HOME/Desktop")"
+    if ! catattr be:bgndimginfo "$desktop" >/dev/null 2>&1; then
+        mkdir -p "$desktop" \
+            && addattr -f /usr/share/hokku-os/no-background.msg -c MSGG be:bgndimginfo "$desktop"
+    fi
+fi
+
+systemctl --user start pipewire wireplumber 2>/dev/null || true
+
+wm="${HOKKU_X11_WM:-}"
+if [ -z "$wm" ]; then
+    for candidate in xfwm4 openbox x-window-manager; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            wm="$candidate"
+            break
+        fi
+    done
+fi
+if [ -z "$wm" ]; then
+    echo "hokku-session-x11: no window manager (xfwm4, openbox, x-window-manager)" >&2
+    exit 1
+fi
+"$wm" &
+wm_pid=$!
+
+for agent in /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 \
+             /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+             /usr/libexec/polkit-gnome-authentication-agent-1; do
+    if [ -x "$agent" ]; then
+        "$agent" &
+        break
+    fi
+done
+
+# A new user starts in the Gonx look, as in the Wayland session
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+if [ ! -e "$config_home/cosmoe/system/app_server/appearance" ] \
+        && [ "${HOKKU_FIRST_LOOK:-Gonx}" != none ]; then
+    hokku-theme apply "${HOKKU_FIRST_LOOK:-Gonx}" >/dev/null 2>&1 || true
+    hokku-theme zsnake on >/dev/null 2>&1 || true
+fi
+
+Tracker &
+Deskbar &
+Terminal &
+
+# The session lasts as long as the window manager; the Deskbar's Log out
+# ends the whole login session
+wait "$wm_pid"
+status=$?
+end_session
+exit $status

@@ -492,6 +492,92 @@ index 0252a813..19ebe755 100644
  
  
  //	#pragma mark -
+diff --git a/src/backends/X11/window.c b/src/backends/X11/window.c
+index 2d11f358..3407c3bb 100644
+--- a/src/backends/X11/window.c
++++ b/src/backends/X11/window.c
+@@ -121,6 +121,8 @@ enum {
+ #define CUSTOM_CURSOR_BASE 1000
+ #define MAX_CUSTOM_CURSORS 256
+ #define X11_WINDOW_FEEL_FLOATING_APP 4
++/* kDesktopWindowFeel: Tracker's desktop */
++#define X11_WINDOW_FEEL_DESKTOP 1024
+ 
+ static Cursor s_custom_cursors[MAX_CUSTOM_CURSORS];
+ static Display* s_custom_cursor_display;
+@@ -277,6 +279,7 @@ struct display {
+ 	Atom net_wm_window_type_normal;
+ 	Atom net_wm_window_type_dock;
+ 	Atom net_wm_window_type_utility;
++	Atom net_wm_window_type_desktop;
+ 	Atom net_wm_state_skip_taskbar;
+ 	Atom net_wm_state_skip_pager;
+ 	Atom net_wm_state_sticky;
+@@ -441,6 +444,21 @@ window_set_states(struct window *window, Atom *states, int count)
+ static void
+ window_apply_look_hints(struct window *window, uint32_t look)
+ {
++	/* Tracker's desktop: the window manager keeps it unframed, under every
++	 * other window and on every workspace */
++	if (window->feel == X11_WINDOW_FEEL_DESKTOP) {
++		Atom states[3];
++		int stateCount = 0;
++
++		window_apply_decoration_hints(window, X11_WINDOW_LOOK_NO_BORDER);
++		window_set_type(window, window->display->net_wm_window_type_desktop);
++		states[stateCount++] = window->display->net_wm_state_sticky;
++		states[stateCount++] = window->display->net_wm_state_skip_pager;
++		states[stateCount++] = window->display->net_wm_state_skip_taskbar;
++		window_set_states(window, states, stateCount);
++		return;
++	}
++
+ 	if (look == X11_WINDOW_LOOK_BORDERED) {
+ 		Atom states[3];
+ 		int stateCount = 0;
+@@ -1174,6 +1192,10 @@ display_create(int *argc, char **argv)
+ 	if (!display)
+ 		return NULL;
+ 	
++	/* Hokku's threads (the event thread, each window's) share the
++	 * connection. libX11 1.8 makes Xlib thread-safe by itself; before it
++	 * (Ubuntu 22.04's 1.7) it has to be asked, before the first connection. */
++	XInitThreads();
+ 	display->xdisplay = XOpenDisplay(NULL);
+ 	if (!display->xdisplay) {
+ 		fprintf(stderr, "Failed to open X display\n");
+@@ -1276,6 +1298,8 @@ display_create(int *argc, char **argv)
+ 		"_NET_WM_WINDOW_TYPE_DOCK", False);
+ 	display->net_wm_window_type_utility = XInternAtom(display->xdisplay,
+ 		"_NET_WM_WINDOW_TYPE_UTILITY", False);
++	display->net_wm_window_type_desktop = XInternAtom(display->xdisplay,
++		"_NET_WM_WINDOW_TYPE_DESKTOP", False);
+ 	display->net_wm_state_skip_taskbar = XInternAtom(display->xdisplay,
+ 		"_NET_WM_STATE_SKIP_TASKBAR", False);
+ 	display->net_wm_state_skip_pager = XInternAtom(display->xdisplay,
+@@ -2490,6 +2514,22 @@ window_set_feel(struct window *window, uint32_t feel)
+ 	if (window == NULL)
+ 		return;
+ 
++	if ((feel == X11_WINDOW_FEEL_DESKTOP)
++			!= (window->feel == X11_WINDOW_FEEL_DESKTOP)) {
++		/* the window type comes with the feel here; a window manager
++		 * reads it when the window is mapped */
++		bool remap = window->mapped;
++		window->feel = feel;
++		if (remap) {
++			XWithdrawWindow(window->display->xdisplay, window->xwindow,
++				window->display->screen);
++		}
++		window_apply_look_hints(window, window->look);
++		if (remap)
++			XMapWindow(window->display->xdisplay, window->xwindow);
++		XFlush(window->display->xdisplay);
++	}
++
+ 	window->feel = feel;
+ 	if (feel == X11_WINDOW_FEEL_FLOATING_APP) {
+ 		for (index = 0; index < window->display->num_windows; index++) {
 diff --git a/src/kits/network/libnetapi/NetworkRoute.cpp b/src/kits/network/libnetapi/NetworkRoute.cpp
 index 6aa0ac98..71db401b 100644
 --- a/src/kits/network/libnetapi/NetworkRoute.cpp

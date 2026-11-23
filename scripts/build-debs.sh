@@ -28,11 +28,13 @@ work="$root/build/debs"
 export RELEASE=${RELEASE:-resolute}
 if [ "$RELEASE" = resolute ]; then suffix=; else suffix=-$RELEASE; fi
 out="$root/out/debs$suffix"
-all=(hokku power-theme folio sheath ringbinder hokku-os-settings)
+all=(hokku power-theme folio sheath ringbinder hokku-os-settings hokku-session-x11)
 pkgs=("$@")
 [ ${#pkgs[@]} -gt 0 ] || pkgs=("${all[@]}")
 
 pkgbuild() { (source "$root/packages/$1/PKGBUILD"; eval "echo \"\$$2\""); }
+# packages kept in deb/ alone (hokku-session-x11): deb/<pkg>/version
+own() { [ ! -e "$root/packages/$1/PKGBUILD" ]; }
 
 # The source tree of a package, as a tarball: the pinned commit (from a cached
 # clone of its url), or SRC_<pkg>'s working tree
@@ -41,6 +43,8 @@ source_tar() {
     dir=${!var:-}
     if [ "$pkg" = hokku-os-settings ]; then
         tar -C "$root/packages/hokku-os-settings" --exclude=PKGBUILD -cf "$tar" .
+    elif own "$pkg"; then
+        tar -C "$root/deb/$pkg" --exclude=debian --exclude=version -cf "$tar" .
     elif [ -n "$dir" ]; then
         echo "build-debs: $pkg from $dir" >&2
         tar -C "$dir" --exclude=.git --exclude=build --exclude=builddir -cf "$tar" .
@@ -67,13 +71,19 @@ for pkg in "${pkgs[@]}"; do
         mkdir -p "$work/debian-$pkg"
         cp -a "$root/deb/$pkg/debian/." "$work/debian-$pkg/"
         cp "$root/deb/common/hokku-deb" "$root/deb/common/hokku-app.mk" "$work/debian-$pkg/"
-        [ -e "$work/debian-$pkg/postinst" ] || [ "$pkg" = hokku-os-settings ] \
+        [ -e "$work/debian-$pkg/postinst" ] || [ "$pkg" = hokku-os-settings ] || own "$pkg" \
             || cp "$root/deb/common/postinst" "$work/debian-$pkg/postinst"
         mkdir -p "$work/debian-$pkg/source"
         echo '3.0 (native)' >"$work/debian-$pkg/source/format"
-        version="$(pkgbuild "$pkg" pkgver)-$(pkgbuild "$pkg" pkgrel)"
+        if own "$pkg"; then
+            version=$(cat "$root/deb/$pkg/version")
+            from="hokku-os $(git -C "$root" rev-parse --short HEAD)"
+        else
+            version="$(pkgbuild "$pkg" pkgver)-$(pkgbuild "$pkg" pkgrel)"
+            from="${pkg} $(pkgbuild "$pkg" _commit)"
+        fi
         printf '%s (%s) %s; urgency=medium\n\n  * Built from %s.\n\n -- %s  %s\n' \
-            "$pkg" "$version" "$RELEASE" "${pkg} $(pkgbuild "$pkg" _commit)" \
+            "$pkg" "$version" "$RELEASE" "$from" \
             "idumych <idumych@gmail.com>" "$(date -R)" >"$work/debian-$pkg/changelog"
     fi
 

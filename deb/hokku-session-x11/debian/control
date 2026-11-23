@@ -1,0 +1,19 @@
+Source: hokku-session-x11
+Section: x11
+Priority: optional
+Maintainer: idumych <idumych@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/idumych/hokku-os
+Rules-Requires-Root: no
+
+Package: hokku-session-x11
+Architecture: all
+Depends: cosmoe-desktop, xfwm4 | openbox | x-window-manager, dbus-daemon | dbus,
+ ${misc:Depends}
+Recommends: hokku-os-settings
+Description: Hokku OS desktop on X11
+ A "Hokku (X11)" session for the login screen: Hokku's desktop (Tracker,
+ the Deskbar, Terminal) with Hokku's apps on their X11 backend and an X
+ window manager (xfwm4, else openbox) drawing the frames. For machines
+ where the Wayland session doesn't start.

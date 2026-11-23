@@ -16,6 +16,9 @@ These packages put the whole Hokku OS desktop beside the system's own:
   folio, sheath,       apps built on Hokku: Markdown notebooks, a Bible reader,
   ringbinder           a personal organizer
   hokku-os-settings    the Gonx look for new users, and the "Hokku" session
+  hokku-session-x11    "Hokku (X11)": the same desktop on X11, with an X
+                       window manager's frames (xfwm4), where the Wayland
+                       session doesn't start
 
 Install:   sudo ./install.sh
            (or: sudo apt install ./*.deb)

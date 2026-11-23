@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hokku (X11)
+Comment=Hokku's desktop on X11, with an X window manager's frames
+Exec=/usr/bin/hokku-session-x11
+Type=Application
+DesktopNames=cosmoe
