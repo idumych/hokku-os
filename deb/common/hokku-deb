@@ -20,7 +20,7 @@ stage)
     app=$2 sig=$3 root=$(realpath "$4") src=${5:-$2}
     target=/usr/bin/$app
     name=${sig#application/}
-    system=/usr/share/cosmoe/mime_db
+    system=${HOKKU_ROOT:-/usr}/share/cosmoe/mime_db   # HOKKU_ROOT: a Hokku not installed yet
     entry="$root/usr/share/cosmoe/mime_db/application/${name,,}"
     db=$(mktemp -d)
     trap 'rm -rf "$db"' EXIT
@@ -60,7 +60,7 @@ xattrs)
     pkg=$2 root=$3
     dump=$(mktemp)
     (cd "$root" && getfattr -R -P -h -d -m '^user\.' -e base64 usr) >"$dump"
-    grep -q BEOS: "$dump" || { echo "hokku-deb: no Hokku xattrs in $root" >&2; exit 1; }
+    grep -q BEOS:APP_SIG "$dump" || { echo "hokku-deb: no Hokku xattrs in $root" >&2; exit 1; }
     install -Dm644 "$dump" "$root/usr/share/hokku/xattrs/$pkg"
     rm -f "$dump"
     ;;

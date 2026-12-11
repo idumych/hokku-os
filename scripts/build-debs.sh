@@ -52,7 +52,8 @@ source_tar() {
         local url commit git="$work/git/$pkg.git"
         url=$(pkgbuild "$pkg" url) commit=$(pkgbuild "$pkg" _commit)
         [ -d "$git" ] || git clone -q --bare "$url" "$git"
-        git -C "$git" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$git" fetch -q origin
+        # by hash: a bare clone has no fetch refspec, so a plain fetch misses other branches
+        git -C "$git" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$git" fetch -q origin "$commit"
         git -C "$git" archive -o "$tar" "$commit"
     fi
 }

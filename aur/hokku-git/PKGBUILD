@@ -25,7 +25,7 @@ source=("hokku::git+https://github.com/idumych/hokku.git#branch=hokku"
         hokku-xattrs.install)
 sha256sums=('SKIP'
             'SKIP'
-            '028577557d76b750e826537195db565b77c8dc9cc044407e2f72b1b4a0c2123b')
+            '4729e6c2d8ea1b4f891f302f477972ad6291a5d61b804f90fa50e1b69c0c7480')
 
 pkgver() {
     cd hokku

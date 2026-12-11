@@ -41,7 +41,12 @@ pkgs=("$@")
 
 for pkg in "${pkgs[@]}"; do
     (
-        cd "$root/packages/$pkg"
+        # a copy with symbolic links resolved (hokku-deb, hokku-xattrs.install):
+        # makechrootpkg mounts the folder in the chroot, where ../ links break.
+        # Kept between runs for makepkg's source clones.
+        mkdir -p "$root/build/packages/$pkg"
+        cp -rL "$root/packages/$pkg/." "$root/build/packages/$pkg/"
+        cd "$root/build/packages/$pkg"
         # makepkg installs depends too, and the chroot only has Arch's repos:
         # hand it our own packages (they depend on each other), but not an
         # earlier build of the one being built: installed, it would be there

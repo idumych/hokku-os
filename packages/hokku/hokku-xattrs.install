@@ -5,7 +5,8 @@ _restore_xattrs() {
     local f
     cd / || return 0
     for f in usr/share/hokku/xattrs/*; do
-        [ -s "$f" ] && setfattr -h -P --restore="$f" 2>/dev/null
+        [ -s "$f" ] || continue
+        setfattr -h -P --restore="$f" || echo "warning: some Hokku attributes in /$f weren't restored" >&2
     done
     return 0
 }

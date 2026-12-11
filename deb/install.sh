@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")"
 
 if [ "$(id -u)" != 0 ]; then
-    exec sudo "$0" "$@"
+    exec sudo sh "./$(basename "$0")" "$@"
 fi
 
 . /etc/os-release
